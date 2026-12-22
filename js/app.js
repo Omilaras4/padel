@@ -3,6 +3,7 @@ import {
   ALLOWED_COUNTS, BASE_PLAYERS, TEAM_LETTERS, checkScore, hasScores, isValidDate, longDate,
   makeExtraMatch, makeNight, matchList, matchTitle, mvps, periods, standings, todayISO,
 } from './logic.js';
+import { closeSplash, renderSplash } from './splash.js';
 
 const $ = (selector) => document.querySelector(selector);
 const view = $('#view');
@@ -168,6 +169,7 @@ function paint(id, html) {
 }
 
 function render() {
+  if (state.players && state.nights) renderSplash(state.players, state.nights);
   if (!state.players || !state.nights || !state.authReady) return;
   document.querySelectorAll('[data-tab]').forEach((b) => {
     b.setAttribute('aria-selected', String(b.dataset.tab === state.tab));
@@ -380,6 +382,7 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 async function start() {
   if (/[^\x20-\x7e]/.test(firebaseConfig.projectId)) {
+    closeSplash();
     view.innerHTML = '<p class="empty">Λείπει η ρύθμιση της βάσης. Συμπληρώστε το αρχείο firebase-config.js, όπως λέει το README.</p>';
     return;
   }
@@ -394,6 +397,7 @@ async function start() {
   };
   const failed = (e) => {
     console.error(e);
+    closeSplash();
     view.innerHTML = '<p class="empty">Η βάση δεν απαντά. Ελέγξτε τη σύνδεση και τους κανόνες της βάσης, και ανανεώστε τη σελίδα.</p>';
   };
   store.watchAdmin((admin) => {
@@ -421,5 +425,6 @@ async function start() {
 
 start().catch((e) => {
   console.error(e);
+  closeSplash();
   view.innerHTML = '<p class="empty">Η εφαρμογή δεν φόρτωσε. Ελέγξτε τη σύνδεση και ανανεώστε τη σελίδα.</p>';
 });

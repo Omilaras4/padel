@@ -147,3 +147,38 @@ dialog { width: min(24rem, calc(100% - 2rem)); padding: 1.25rem; border: 0; bord
 dialog::backdrop { background: rgb(11 36 71 / .65); }
 dialog form { display: grid; gap: .9rem; }
 .error:empty { display: none; }
+
+/* Αρχική: αφίσα */
+#home { background: none; border: 0; padding: .4rem 0; font: inherit; color: inherit; }
+#splash {
+  width: 100%; height: 100dvh; max-width: none; max-height: none; border-radius: 0; color: #fff;
+  background: var(--night);
+  padding: calc(1rem + env(safe-area-inset-top)) max(1rem, calc(50% - 16rem)) calc(1rem + env(safe-area-inset-bottom));
+  overflow: hidden auto;
+}
+#splash[open] { display: grid; grid-template-rows: auto minmax(min-content, 1fr) auto auto; gap: .75rem; }
+#splash h2 { font-size: clamp(3.2rem, 17vw, 5.5rem); line-height: .9; font-weight: 900; text-align: center; }
+#splash :focus-visible { outline-color: #fff; }
+#poster { display: grid; grid-auto-rows: minmax(8rem, 1fr); gap: .5rem; margin-inline: -.5rem; }
+#poster ul { display: flex; min-height: 0; margin: 0; padding: 0; list-style: none; }
+#poster li {
+  --slant: 14px;
+  position: relative; flex: 1; min-width: 0; margin-inline: calc(var(--slant) / -2 + 2px); background: var(--court);
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+#poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+#poster li::after { content: ""; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #071b45 85%); }
+#poster .name {
+  position: absolute; inset: auto 16px .4rem 8px; z-index: 1; text-align: center;
+  font: 800 clamp(1rem, 5.3vw, 1.35rem)/.95 var(--display); overflow-wrap: anywhere;
+}
+#poster .initial {
+  position: absolute; inset: 0 0 1.5rem; display: grid; place-items: center;
+  font: 900 6rem/1 var(--display); color: #a9c4ee;
+}
+#poster .best { background: var(--ball); }
+#poster .best .name { color: var(--ball); }
+#poster .best .initial { color: var(--night); }
+#splash-mvp { text-align: center; }
+#splash-mvp:empty { display: none; }
+#splash-mvp b { color: var(--ball); }
