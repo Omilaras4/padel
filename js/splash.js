@@ -2,7 +2,7 @@
 import { mvps, periodLabel, periods, standings } from './logic.js';
 
 // Για νέα φωτογραφία: βάλε το img/<id>.webp και πρόσθεσε το id εδώ.
-const PHOTOS = new Set(['base-1', 'base-2', 'base-3', 'base-4', 'base-5', 'base-6', 'base-8', 'base-9', 'base-10']);
+const PHOTOS = new Set(['base-1', 'base-2', 'base-3', 'base-4', 'base-5', 'base-6', 'base-7', 'base-8', 'base-9', 'base-10']);
 
 const splash = document.querySelector('#splash');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
