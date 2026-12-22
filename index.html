@@ -1,155 +1,43 @@
 <!doctype html>
-<html lang="el"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Padel κατάταξη</title>
-<meta name="claude:search" content="Εφαρμογή padel για την παρέα, για 4, 6 ή 8 παίκτες τη βραδιά. Διαλέγετε παρόντες, βγαίνουν ζευγάρια με βάση την απόδοση, καταχωρείτε games και βλέπετε εβδομαδιαία και μηνιαία ατομική κατάταξη με MVP.">
-<style>
-:root{color-scheme:light;--bg:#eef3f8;--card:#fff;--ink:#10243d;--mute:#5b6b80;--court:#1457a8;--ball:#d8f23a;--line:#cfd9e6;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c1726;--card:#15243a;--ink:#eaf1fa;--mute:#9db0c9;--line:#2b3f5c}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0c1726;--card:#15243a;--ink:#eaf1fa;--mute:#9db0c9;--line:#2b3f5c}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main{max-width:620px;margin:auto;padding:16px}h1{margin:0 0 12px;font-size:28px}
-nav{display:flex;gap:6px;margin-bottom:14px}
-button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-button{cursor:pointer}nav button{flex:1}
-nav button[aria-pressed=true],.go{background:var(--ball);color:#10243d;border-color:var(--ball);font-weight:700}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.row>*{flex:1}
-.match{background:var(--court);color:#fff;border:3px solid var(--court);outline:1px solid #fff;outline-offset:-7px;border-radius:6px;padding:14px;margin-bottom:10px}
-.side{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}
-.side+.side{border-top:3px dashed #ffffffaa}
-.side input{width:58px;text-align:center;font-weight:700;background:#fff;color:#10243d}
-.wrap{overflow-x:auto;background:var(--card);border-radius:10px}table{width:100%;border-collapse:collapse}
-th,td{padding:9px 8px;text-align:center;border-bottom:1px solid var(--line)}td:nth-child(2){text-align:left}
-tr.top td:first-child{background:var(--ball);color:#10243d;font-weight:700}
-p{color:var(--mute)}h2{font-size:18px;margin:18px 0 8px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.chips button[aria-pressed=true]{background:var(--court);color:#fff;border-color:var(--court)}.mvp{background:var(--ball);color:#10243d;border-radius:10px;padding:14px;font-size:22px;font-weight:700;margin-bottom:12px}
-</style></head><body><main>
-<h1>Padel κατάταξη</h1>
-<nav id="nav"></nav><div id="view"><p>Φόρτωση…</p></div><p id="msg" role="status"></p>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script>
-const BASE=['Μπάμπης','Γωνιωτάκης','Μύρος','Γρηγορίου','Φωτάκης','Νίκος','Παύλος','Γιάννης','Γρηγορίου ξαδ.','Μάνος'];
-const FIRST=[['Μύρος','Γιάννης'],['Γρηγορίου','Μάνος'],['Γωνιωτάκης','Νίκος'],['Παύλος','Φωτάκης']];
-const MATCHES={2:[[0,1],[0,1],[0,1]],3:[[0,1],[0,2],[1,2]],4:[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]]};
-let added={},sel=null;
-const roster=()=>[...new Set([...BASE,...Object.values(added).map(x=>x.name)])];
-let S={},db=null,ready=false,tab='play',cur='',period={},chain=Promise.resolve(),confirmDel=false;
-const $=i=>document.getElementById(i);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const week=s=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
-const month=s=>s.slice(0,7);
-const gr=s=>s.split('-').reverse().join('/');
-function rank(list){
- const r={};
- const get=n=>r[n]||(r[n]={n,m:0,w:0,f:0,a:0});
- list.forEach(s=>MATCHES[s.p1.length].forEach((m,k)=>{
-  const x=s['a'+k],y=s['b'+k];if(typeof x!='number'||typeof y!='number'||x===y)return;
-  [[m[0],x,y],[m[1],y,x]].forEach(([t,f,a])=>[s.p1[t],s.p2[t]].forEach(n=>{const o=get(n);o.m++;o.w+=f>a;o.f+=f;o.a+=a}));
- }));
- return Object.values(r).sort((a,b)=>b.w-a.w||(b.f-b.a)-(a.f-a.a)||b.f-a.f);
-}
-function pairs(date,who){
- const past=Object.values(S).filter(s=>s.date<date);
- const inMonth=past.filter(s=>month(s.date)===month(date));
- const stats=Object.fromEntries(rank(rank(inMonth).length?inMonth:past).map(o=>[o.n,o]));
- if(!past.length&&who.length==8&&FIRST.flat().every(n=>who.includes(n)))return FIRST;
- const power=n=>{const o=stats[n];return o?o.w/o.m+(o.f-o.a)/o.m/100:.5};
- const r=[...who].sort((a,b)=>power(b)-power(a));
- const t=Array.from({length:r.length/2},(_,i)=>[r[i],r[r.length-1-i]]);
- const bad=t.findIndex(p=>p.includes('Μύρος')&&p.includes('Γρηγορίου'));
- if(bad>=0){const o=bad<t.length-1?bad+1:bad-1;[t[bad][1],t[o][1]]=[t[o][1],t[bad][1]]}
- return t;
-}
-function save(id,doc){
- if(doc)S[id]=doc;else delete S[id];
- chain=chain.then(async()=>{
-  if(db){const d=db.doc('sessions/'+id);await(doc?d.set(doc):d.delete())}
-  else localStorage.setItem('padel',JSON.stringify(S));
-  $('msg').textContent='';
- }).catch(()=>$('msg').textContent='Δεν αποθηκεύτηκε η αλλαγή. Ελέγξτε τη σύνδεση ή ζητήστε δικαίωμα επεξεργασίας.');
-}
-function addPlayer(name){
- const id='p'+Date.now();added[id]={name};
- chain=chain.then(async()=>{if(db)await db.doc('players/'+id).set({name});else localStorage.setItem('padel_players',JSON.stringify(added))}).catch(()=>$('msg').textContent='Δεν αποθηκεύτηκε ο παίκτης.');
-}
-async function exportPdf(date){
- const s=S[date];if(!s)return;
- try{
-  const c=document.createElement('canvas');c.width=1240;c.height=1754;const g=c.getContext('2d');
-  g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.fillStyle=g.strokeStyle='#000';g.lineWidth=3;
-  const text=(t,x,y,size,bold)=>{g.font=(bold?'bold ':'')+size+'px sans-serif';g.fillText(t,x,y,880)};
-  text('Padel, φύλλο σκορ '+gr(date),80,110,48,true);
-  text('Κάθε αγώνας στα 5 games. Στο 40-40 golden point.',80,165,28);
-  const n=s.p1.length;
-  MATCHES[n].forEach((m,k)=>{
-   const y=210+k*235;
-   text(n==4?`Γύρος ${(k>>1)+1}, γήπεδο ${k%2+1}`:`Αγώνας ${k+1}`,80,y+30,30,true);
-   m.forEach((t,j)=>{const top=y+50+j*80;g.strokeRect(80,top,1080,80);g.strokeRect(1000,top,160,80);text(s.p1[t]+' – '+s.p2[t],105,top+52,34)});
-  });
-  const doc=new jspdf.jsPDF();doc.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);
-  const filename='padel_'+date+'.pdf',data=doc.output('blob');
-  if(window.claude){const dl=await claude.use('downloads');if(!dl)throw 0;await dl.save({filename,data})}
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
- }catch(e){$('msg').textContent='Το PDF δεν κατέβηκε. Δοκιμάστε ξανά.'}
-}
-function draw(){
- $('nav').innerHTML=[['play','Αγώνες'],['week','Εβδομάδα'],['month','Μήνας']].map(([k,l])=>`<button data-tab="${k}" aria-pressed="${tab==k}">${l}</button>`).join('');
- if(!ready)return;
- const ids=Object.keys(S).sort().reverse(),v=$('view');
- if(!S[cur])cur=ids[0]||'';
- if(tab=='play'){
-  if(!sel){const l=S[ids[0]];sel=new Set(l?[...l.p1,...l.p2]:FIRST.flat())}
-  let h=`<h2>Ποιοι παίζουν (${sel.size})</h2><div class="chips">${roster().map(n=>`<button data-p="${esc(n)}" aria-pressed="${sel.has(n)}">${esc(n)}</button>`).join('')}</div><div class="row"><input id="name" maxlength="30" placeholder="Νέος παίκτης" aria-label="Νέος παίκτης"><button id="add">Προσθήκη</button></div><div class="row"><input type="date" id="date" value="${today()}" aria-label="Ημερομηνία"><button class="go" id="new">Φτιάξε ζευγάρια</button></div>`;
-  const s=S[cur];
-  if(s){
-   h+=`<div class="row"><select id="cur" aria-label="Βραδιά">${ids.map(i=>`<option value="${esc(i)}" ${i==cur?'selected':''}>${esc(gr(i))}</option>`).join('')}</select></div>`;
-   const n=s.p1.length;
-   MATCHES[n].forEach((m,k)=>{h+=`<h2>${n==4?`Γύρος ${(k>>1)+1}, γήπεδο ${k%2+1}`:`Αγώνας ${k+1}`}</h2><div class="match">`+m.map((t,j)=>{const key=(j?'b':'a')+k,nm=esc(s.p1[t])+' – '+esc(s.p2[t]);return `<label class="side"><span>${nm}</span><input type="number" min="0" max="9" inputmode="numeric" data-k="${key}" value="${esc(s[key]??'')}" aria-label="Games ${nm}"></label>`}).join('')+'</div>'});
-   h+=`<button class="go" id="pdf">PDF για το γήπεδο</button> <button id="del">${confirmDel?'Πατήστε ξανά για οριστική διαγραφή':'Διαγραφή βραδιάς'}</button>`;
-  }
-  v.innerHTML=h;return;
- }
- const f=tab=='week'?week:month,keys=[...new Set(ids.map(f))];
- if(!keys.length){v.innerHTML='<p>Δεν υπάρχουν ακόμη αποτελέσματα. Ξεκινήστε από τους «Αγώνες».</p>';return}
- const k=keys.includes(period[tab])?period[tab]:keys[0];
- const label=x=>tab=='week'?'Εβδομάδα από '+gr(x):x.slice(5)+'/'+x.slice(0,4);
- const r=rank(Object.values(S).filter(s=>f(s.date)===k));
- const mvp=r.filter(o=>r[0]&&o.w==r[0].w&&o.f==r[0].f&&o.a==r[0].a).map(o=>esc(o.n)).join(', ');
- v.innerHTML=`<div class="row"><select id="per" aria-label="Περίοδος">${keys.map(x=>`<option value="${esc(x)}" ${x==k?'selected':''}>${esc(label(x))}</option>`).join('')}</select></div>${mvp?`<div class="mvp">🏆 MVP: ${mvp}</div>`:''}<div class="wrap"><table><tr><th>Θέση</th><th>Παίκτης</th><th>Αγ.</th><th>Νίκες</th><th>Games</th><th>+/−</th></tr>${r.map((o,i)=>`<tr class="${i<3?'top':''}"><td>${i+1}</td><td>${esc(o.n)}</td><td>${o.m}</td><td>${o.w}</td><td>${o.f}-${o.a}</td><td>${o.f-o.a}</td></tr>`).join('')}</table></div><p>MVP και σειρά: νίκες, μετά διαφορά games, μετά games υπέρ.</p>`;
-}
-document.addEventListener('click',e=>{
- const b=e.target.closest('button');if(!b)return;
- if(b.dataset.tab){tab=b.dataset.tab;confirmDel=false}
- else if(b.dataset.p){const n=b.dataset.p;sel.has(n)?sel.delete(n):sel.add(n)}
- else if(b.id=='add'){const n=$('name').value.trim();if(!n)return;if(!roster().includes(n))addPlayer(n);sel.add(n)}
- else if(b.id=='new'){const d=$('date').value;if(!d)return;
-  if(![4,6,8].includes(sel.size)){$('msg').textContent='Διαλέξτε 4, 6 ή 8 παίκτες.';return}
-  if(S[d]&&Object.keys(S[d]).some(k=>/^[ab]\d$/.test(k))){cur=d;$('msg').textContent='Η βραδιά έχει ήδη σκορ. Για νέα ζευγάρια διαγράψτε την πρώτα.'}
-  else{const t=pairs(d,[...sel]);save(d,{date:d,p1:t.map(x=>x[0]),p2:t.map(x=>x[1])});cur=d}
-  confirmDel=false}
- else if(b.id=='pdf'){exportPdf(cur);return}
- else if(b.id=='del'){if(confirmDel){save(cur,null);cur=''}confirmDel=!confirmDel}
- draw();
-});
-document.addEventListener('change',e=>{
- const t=e.target;
- if(t.id=='cur'){cur=t.value;confirmDel=false;draw()}
- else if(t.id=='per'){period[tab]=t.value;draw()}
- else if(t.dataset.k&&S[cur]){const doc={...S[cur]};if(t.value==='')delete doc[t.dataset.k];else doc[t.dataset.k]=Math.max(0,Math.min(9,parseInt(t.value)||0));save(cur,doc)}
-});
-function local(){try{S=JSON.parse(localStorage.getItem('padel'))||{}}catch(e){S={}}try{added=JSON.parse(localStorage.getItem('padel_players'))||{}}catch(e){added={}}ready=true;draw();$('msg').textContent='Τα αποτελέσματα κρατιούνται μόνο σε αυτή τη συσκευή.'}
-draw();
-(async()=>{
- try{db=window.claude?await claude.use('db'):null}catch(e){db=null}
- if(!db)return local();
- const timer=setTimeout(()=>{if(!ready)$('view').innerHTML='<p>Τα αποτελέσματα αργούν να φορτώσουν. Ανοίξτε ξανά τη σελίδα.</p>'},10000);
- db.collection('players').onSnapshot(q=>{added=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data()}]));if(ready&&document.activeElement?.tagName!='INPUT')draw()},()=>{$('msg').textContent='Δεν φορτώθηκαν οι νέοι παίκτες.'});
- db.collection('sessions').onSnapshot(q=>{
-  if(q.metadata?.fromCache&&!q.docs.length)return;
-  clearTimeout(timer);S=Object.fromEntries(q.docs.map(d=>[d.id,{...d.data()}]));ready=true;
-  if(document.activeElement?.tagName!='INPUT')draw();
- },()=>{clearTimeout(timer);$('view').innerHTML='<p>Δεν φορτώθηκαν τα αποτελέσματα. Ανοίξτε ξανά τη σελίδα.</p>'});
-})();
-</script></body></html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2f6b">
+  <meta name="robots" content="noindex">
+  <title>Padel παρέα</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23d9f22e'/%3E%3Cpath d='M5 6c7 5 7 15 0 20M27 6c-7 5-7 15 0 20' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..800&family=Sofia+Sans+Extra+Condensed:wght@600..900&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha512-qZvrmS2ekKPF2mSznTQsxqPgnpkI4DNTlrdUmTzrDgektczlKNRRhy5X5AAOnx5S09ydFYWWNSfcEqDTTHgtNA==" crossorigin="anonymous"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="bar">
+      <h1>Padel παρέα</h1>
+      <button id="auth" class="ghost" type="button">Σύνδεση</button>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Ενότητες">
+      <button role="tab" type="button" id="tab-games" data-tab="games" aria-controls="view" aria-selected="true">Αγώνες</button>
+      <button role="tab" type="button" id="tab-week" data-tab="week" aria-controls="view" aria-selected="false">Εβδομάδα</button>
+      <button role="tab" type="button" id="tab-month" data-tab="month" aria-controls="view" aria-selected="false">Μήνας</button>
+    </nav>
+  </header>
+
+  <main id="view" role="tabpanel" aria-labelledby="tab-games"><p class="empty">Φόρτωση…</p></main>
+  <p id="toast" class="toast" role="status" hidden></p>
+
+  <dialog id="login" aria-labelledby="login-title">
+    <form id="login-form">
+      <h2 id="login-title">Σύνδεση διαχειριστή</h2>
+      <label>Email <input name="email" type="email" autocomplete="username" required></label>
+      <label>Κωδικός <input name="password" type="password" autocomplete="current-password" required></label>
+      <p class="error" id="login-error" role="alert"></p>
+      <button class="primary" type="submit">Σύνδεση</button>
+      <button class="link" type="button" id="login-cancel">Άκυρο</button>
+    </form>
+  </dialog>
+</body>
+</html>
